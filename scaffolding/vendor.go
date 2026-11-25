@@ -125,11 +125,12 @@ func isReleaseTag(tag string) bool {
 
 // Command is the git command Run executes, for the confirmation that precedes it.
 func (v Vendoring) Command() []string {
-	return []string{"git", "subtree", "add", "--prefix=" + v.Vendor.Prefix, v.Vendor.URL, v.Tag, "--squash"}
+	return []string{"git", "subtree", "add", "--prefix=" + v.Vendor.Prefix, v.Vendor.URL, v.Tag}
 }
 
-// Run adds the library as a squashed git subtree: a merge commit on the current branch,
-// the only commit init makes.
+// Run adds the library as a git subtree with its full history (never --squash): a merge
+// commit on the current branch whose second parent is the tag's commit, the only commit
+// init makes.
 func (v Vendoring) Run(ctx context.Context) error {
 	_, err := git.Run(ctx, v.dir, v.Command()[1:]...)
 	if err != nil && strings.Contains(err.Error(), "'subtree' is not a git command") {

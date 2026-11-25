@@ -88,7 +88,8 @@ func vendoringTarget(t *testing.T, url string) *Target {
 
 // docs/spec/scaffolding.md, step 3: the newest tag is the highest SemVer precedence,
 // prereleases included, among valid vMAJOR.MINOR.PATCH[-PRE] tags; the subtree add is a
-// commit of its own. Untracked files do not block it.
+// merge commit of its own whose second parent is the tag's commit, so the library's
+// history is kept (no --squash). Untracked files do not block it.
 func TestVendorings_addsNewestTagAsSubtree(t *testing.T) {
 	lib := library(t, []string{"v0.1.0", "v0.1.10", "v0.2.0-rc.1", "v0.1.9", "v1", "latest"}, "v0.2.0-rc.1")
 	target := vendoringTarget(t, lib)
@@ -104,6 +105,8 @@ func TestVendorings_addsNewestTagAsSubtree(t *testing.T) {
 	r.FileExists(t, filepath.Join(target.dir, "vendor", "lib", "src", "newest.lua"))
 	parents := strings.Fields(runGit(t, target.dir, "rev-list", "--parents", "-1", "HEAD"))
 	r.Len(t, parents, 3, "the subtree add is a merge commit")
+	r.Equal(t, runGit(t, lib, "rev-parse", "v0.2.0-rc.1^{commit}"), parents[2],
+		"the merge's second parent is the library's tagged commit, not a squash")
 }
 
 // An existing prefix is skipped and never bumped, so no precondition applies.
