@@ -40,7 +40,8 @@ ALWAYS_YES=1 platform init <maintainer> <email> <github.com/ORG/REPO-infra>
 
 Positional args feed the value prompts in order; `ALWAYS_YES=1` only auto-answers the
 yes/no confirms. Init first vendors `infra-lua`'s newest release tag at `vendor/infra-lua`
-with `git subtree add --squash`, the one commit it makes, then copies the baseline from
+with `git subtree add` (no `--squash`, so infra-lua's full history comes along), the one
+commit it makes, then copies the baseline from
 `vendor/infra-lua/templates/` ([scaffolding](../spec/scaffolding.md#the-infra-framework-scaffolds-from-vendored-infra-lua)).
 
 This writes the full baseline: `platform.toml` (strategy `rolling`, and every var the

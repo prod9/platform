@@ -67,7 +67,9 @@ the part that prevents re-litigation.
 
 Newest first.
 
+- [2026-11-25 — The infra-lua subtree keeps its full history](2026-11-25-subtree-keeps-full-history.md)
 - [2026-11-25 — Rocks are dropped; infra repos vendor `infra-lua` as a git subtree](2026-11-25-rocks-dropped-for-subtree-vendoring.md)
+  *(`--squash` superseded by the 2026-11-25 subtree-keeps-full-history decision)*
 - [2026-11-25 — The go-import page is served by Cloudflare; platform publishes no image of itself](2026-11-25-go-import-page-served-by-cloudflare.md)
 - [2026-11-25 — `render` does not validate against Kubernetes schemas; Flux's apply does](2026-11-25-validation-left-to-flux.md)
 - [2026-11-25 — CUE is dropped; render runs Lua with infra-lua fetched as a rock](2026-11-25-cue-dropped-for-lua-render.md)

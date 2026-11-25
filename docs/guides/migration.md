@@ -22,7 +22,8 @@ What is gone:
 
 Migrate an infra repo:
 1. Commit everything, then vendor the library:
-   `git subtree add --prefix=vendor/infra-lua https://github.com/prod9/infra-lua <tag> --squash`.
+   `git subtree add --prefix=vendor/infra-lua https://github.com/prod9/infra-lua <tag>`.
+   Leave out `--squash`: the repo keeps infra-lua's full history.
    On a repo with no baseline yet, `platform init` does this and copies the baseline
    templates for you.
 2. Rewrite each `apps/<component>.cue` as `apps/<component>.lua`, returning a table of

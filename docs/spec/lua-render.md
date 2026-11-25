@@ -80,16 +80,18 @@ configuration for it: a directory under `vendor/` is a library, and its absence 
 library.
 
 `infra-lua` is vendored from `https://github.com/prod9/infra-lua` at one of its release
-tags, with `--squash`:
+tags, without `--squash`, so the infra repo's history carries infra-lua's whole history
+up to the vendored tag:
 
 ```sh
-git subtree add --prefix=vendor/infra-lua https://github.com/prod9/infra-lua <tag> --squash
+git subtree add --prefix=vendor/infra-lua https://github.com/prod9/infra-lua <tag>
 ```
 
 `platform init` runs that command on a repo that has no `vendor/infra-lua`
 ([scaffolding](scaffolding.md)). infra-lua releases are plain git tags; nothing is
 published to a registry. Upgrading is the operator's own
-`git subtree pull --prefix=vendor/infra-lua https://github.com/prod9/infra-lua <tag> --squash`,
+`git subtree pull --prefix=vendor/infra-lua https://github.com/prod9/infra-lua <tag>`,
+also without `--squash`,
 committed like any other change; platform never bumps a vendored library.
 
 ## `platform.vars`

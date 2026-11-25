@@ -185,13 +185,13 @@ happens.
    3. The command asks one yes/no confirmation (fx `prompts.Confirm`, which
       `ALWAYS_YES=1` answers) naming the tag and the command. Declining stops init with
       nothing written.
-   4. The target runs `git subtree add --prefix=<Prefix> <URL> <tag> --squash`. `git
-      subtree` missing from the operator's git fails init with an error naming
-      `git subtree`. Any other failure of the command fails init.
+   4. The target runs `git subtree add --prefix=<Prefix> <URL> <tag>`, without
+      `--squash`. `git subtree` missing from the operator's git fails init with an error
+      naming `git subtree`. Any other failure of the command fails init.
 
    Each subtree add is a commit `init` makes, and the only kind: git subtree records it as
-   a merge commit on the current branch whose second parent is the squashed content of
-   the tag. Everything else `init` writes is left uncommitted. Vendoring runs before
+   a merge commit on the current branch whose second parent is the tag's own commit, so
+   the library's whole history up to the tag becomes part of the repo's. Everything else `init` writes is left uncommitted. Vendoring runs before
    planning because `Scaffold` reads the vendored files. Upgrading a vendored library is
    the operator's own `git subtree pull` ([Lua render](lua-render.md), "Vendored
    libraries").
