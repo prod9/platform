@@ -46,3 +46,4 @@ the image.
 | Is `font/woff2` in that table?       | Yes — 2258 entries, 74869 bytes                   | 2026-07-26 |
 | What Caddy does `caddy` install?     | 2.11.4-r0                                         | 2026-07-27 |
 | What does `caddy` lay down?          | `/usr/bin/caddy`, `/etc/caddy/Caddyfile`, `/usr/share/caddy/index.html` | 2026-07-27 |
+| What does `tini` install, and where? | 0.19.0, `/usr/bin/tini` (`tini-static` is a separate subpackage); read from `wolfi-dev/os` `tini.yaml`, not the image | 2026-11-25 |

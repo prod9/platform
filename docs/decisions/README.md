@@ -67,6 +67,7 @@ the part that prevents re-litigation.
 
 Newest first.
 
+- [2026-11-25 — Runner images start under tini; deployments set `args`](2026-11-25-runners-start-under-tini.md)
 - [2026-11-25 — The infra-lua subtree keeps its full history](2026-11-25-subtree-keeps-full-history.md)
 - [2026-11-25 — Rocks are dropped; infra repos vendor `infra-lua` as a git subtree](2026-11-25-rocks-dropped-for-subtree-vendoring.md)
   *(`--squash` superseded by the 2026-11-25 subtree-keeps-full-history decision)*

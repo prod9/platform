@@ -208,6 +208,34 @@ not just the static family.
 use `apk` and the names often coincide, which is exactly what makes the wrong lookup pass
 review. How to resolve one properly: [`../vendor/wolfi.md`](../vendor/wolfi.md).
 
+## Every runner starts under tini
+
+Every runner image a built-in framework produces runs its process under
+[tini](https://github.com/krallin/tini), Wolfi's `tini` package (`/usr/bin/tini`):
+
+- **ENTRYPOINT** is `["tini", "--"]`, the same in every runner.
+- **CMD** is the module's command: its `cmd` or the framework's default, then its `args`
+  or the framework's default args (`go/basic`'s binary named for the module, `pnpm/basic`'s
+  `node .`, `pnpm/static`'s Caddy invocation).
+
+tini is PID 1, so the app is not: tini forwards `SIGTERM` and `SIGINT` to the app and
+reaps orphaned children. The kernel gives PID 1 no default signal actions, so an app
+running as PID 1 that installs no handler of its own (Node does not, for `SIGTERM`)
+ignores `SIGTERM` until Kubernetes kills it after the grace period, and ignores `Ctrl-C`
+under `preview`.
+
+One unit owns the start command: `withStart` in `framework/base.go` sets both ENTRYPOINT
+and CMD; every runner's last step calls it, and no framework sets an entrypoint or default
+args any other way. `tini` itself is in `withRunnerPkgs`' fixed set,
+which every runner already applies. A new framework's runner therefore gets tini by
+calling the two helpers it already needs. `Dockerfile` (the user's image) and `Infra`
+(a scratch manifest image that never runs) are outside this.
+
+**The deploy side sets `args`, never `command`.** A Kubernetes container's `command`
+replaces the image's ENTRYPOINT and `args` replaces its CMD, so a deployment that sets
+`command` runs the app without tini. A deployment that runs a platform image with another
+process puts the whole argv in `args`: `args = {"api", "--serve"}`, `args = {"worker"}`.
+
 ## The static family's HTTP surface
 
 `static` runners serve `RunDir` with Caddy from a platform-authored config at
