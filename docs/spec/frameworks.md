@@ -18,6 +18,11 @@ implementation: `conf.ModuleDefaults` still applies 1m to every module today. A 
 explicit timeout remains authoritative. Module step timeouts are separate from the smoke
 harness's unchanged one-minute per-test deadline ([testing.md](testing.md)).
 
+**`uv/basic` is intended, pending implementation**: the Python framework for projects
+managed by uv, specified in the stack note "uv" below. It is discovered on `uv.lock`,
+checked after `pnpm/basic` and before `Dockerfile` (row 6 below moves to 7), with layout
+`basic` and family `interpreted`.
+
 ## The `Framework` contract
 
 A framework is a stateless value (an empty struct) implementing `framework.Framework`. It
@@ -316,7 +321,8 @@ ahead of the compile step: `GoBasic` execs `go test -v ./...`, `GoWorkspace` exe
 `go test -v` across every workspace module. Because Dagger fails the build on a non-zero
 exec, that step fails the run — **green tests are a
 baked-in, non-configurable precondition of a Go image** — a red suite is a failed build,
-and there is no skip-tests opt-out. Full rationale:
+and there is no skip-tests opt-out. `uv/basic` (pending implementation) runs pytest the
+same way, in its own `test` step (stack note "uv"). Full rationale:
 [test-in-build-is-a-hard-gate](../decisions/2026-07-05-test-in-build-is-a-hard-gate.md).
 
 ## The build step sees the repository
@@ -444,6 +450,45 @@ repository has no commit yet, such as right after `git init`.
   `--dangerously-allow-all-builds`, which would diverge from what the developer gets
   locally. The basic and static frameworks select the manifests by include-filtering the
   host directory, so an absent `pnpm-workspace.yaml` is simply not copied.
+- **uv** (`uv/basic`, pending implementation) — a Python project managed by uv, named by
+  its `uv.lock`.
+
+  **uv and Python come from Astral, never the distro.** `StepBase` installs uv with
+  Astral's standalone installer onto `PATH`, unpinned like Node; uv then downloads the
+  Python the project declares (`.python-version`, else `requires-python`) into
+  `/platform/python`, a path every user can read, so a pod running as non-root still
+  finds its interpreter. Platform names no Python version. Fixed environment:
+  `UV_PYTHON_PREFERENCE=only-managed` (never a distro Python), `UV_COMPILE_BYTECODE=1`,
+  `UV_LINK_MODE=copy` (the uv cache is a mounted volume, `platform-uv-cache`, so packages
+  are copied out of it, never hard-linked into it).
+
+  **The project lives in `RunDir`.** Python has no build artifact: the sources are what
+  runs, and a project's own paths (Django's `manage.py`, relative config files) resolve
+  from its root. Every step works in `RunDir`, the venv is `RunDir/.venv` on `PATH`, and a
+  host `.venv` is never copied in.
+
+  | Step           | Does                                                                                       |
+  | -------------- | ------------------------------------------------------------------------------------------ |
+  | `base`         | Wolfi base, build packages, uv, the env above, the unit's env                              |
+  | `deps`         | copies `pyproject.toml`, `uv.lock`, `.python-version`; `uv sync --frozen --no-dev --no-install-project` |
+  | `test`         | on a branch of `deps`: sources, `uv sync --frozen` (dev group), `uv run --frozen pytest`; passes `deps` through |
+  | `build-runner` | `deps` plus the sources, `uv sync --frozen --no-dev`, runner packages, the start command   |
+
+  The dependency layer keys on the three manifests alone, as Go's does on `go.mod`. The
+  test step is the hard gate: it forces its branch to run and hands its input on
+  unchanged, so dev dependencies never reach the image. A project with no tests fails
+  the gate (pytest exits 5 when it collects none), as every uv project is expected to
+  carry a suite. The runner keeps the build packages: it descends from `deps`, the
+  interpreted family's rule, and a dependency built from source at runtime needs them.
+
+  **`cmd` is required; there is no default command.** Python has no convention platform
+  can read for "the app's process": `[project.scripts]` is installed only for a packaged
+  project, and Django runs through `manage.py`. A `uv/basic` module without `cmd` fails
+  its first step, naming the missing key. CMD is `cmd` then `args`, under tini: a Django
+  module sets `cmd = "python"`, `args = ["manage.py", "runserver", "0.0.0.0:8000"]`.
+
+  Out by convention: system packages and post-sync steps (a module needing them stays on
+  `Dockerfile`), an image user (the pod's `securityContext` sets it), uv workspaces.
 - **Dockerfile** — `host.DockerBuild` on the user's `Dockerfile`; env becomes build args.
   Discouraged: bypasses Wolfi, the apk cache, and package conventions; warns at build
   time.
