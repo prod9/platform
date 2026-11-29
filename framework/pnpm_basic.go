@@ -82,7 +82,7 @@ func (PNPMBasic) Execute(ctx context.Context, client *dagger.Client, unit *Build
 			WithSymlink(SrcDir+"/node_modules", RunDir+"/node_modules")
 		runner = withUnitAssets(runner, in, unit)
 
-		return runner.WithDefaultArgs(runArgs(unit, defaultNodeBin, ".")), nil
+		return withStart(runner, runArgs(unit, defaultNodeBin, ".")), nil
 
 	default:
 		return nil, unknownStep(step)

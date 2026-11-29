@@ -80,13 +80,14 @@ let testbeds = [...{name: string, dir: string}] &
 			// The only smoke case that touches a built container after its run ends — the
 			// path a session-scoped connection breaks first (a closed session 502s here long
 			// before it shows up in a plain build). The tarball is binary and unstable, so
-			// the file check is its existence, not its contents.
+			// the snapshot is only how the image starts: tini as ENTRYPOINT, the module's
+			// argv as CMD (docs/spec/frameworks.md, "Every runner starts under tini").
 			name: "Export"
-			checks: ["exitcode"]
+			checks: ["exitcode", "stdout"]
 			commands: [
 				"rm -f testbeds/gobasic/gobasic.docker",
 				"./testbed.sh gobasic -q export",
-				"test -f testbeds/gobasic/gobasic.docker",
+				"sh ./testbeds/image-start.sh testbeds/gobasic/gobasic.docker",
 			]
 		},
 		{

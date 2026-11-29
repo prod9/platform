@@ -75,7 +75,7 @@ func (PNPMStatic) Execute(ctx context.Context, client *dagger.Client, unit *Buil
 			WithDirectory(RunDir, in.Directory(outdir))
 		runner = withUnitAssets(runner, in, unit)
 
-		return runner.WithDefaultArgs(runArgs(unit, "caddy", "run", "--config", caddyfilePath)), nil
+		return withStart(runner, runArgs(unit, "caddy", "run", "--config", caddyfilePath)), nil
 
 	default:
 		return nil, unknownStep(step)

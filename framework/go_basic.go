@@ -3,7 +3,6 @@ package framework
 import (
 	"context"
 	"path/filepath"
-	"strings"
 
 	"dagger.io/dagger"
 	"fx.prodigy9.co/errutil"
@@ -87,11 +86,7 @@ func (GoBasic) Execute(ctx context.Context, client *dagger.Client, unit *BuildUn
 		runner = runner.WithFile(BinDir+"/"+outbin, in.File(BinDir+"/"+outbin))
 		runner = withUnitAssets(runner, in, unit)
 
-		cmd := strings.TrimSpace(unit.CommandName)
-		if cmd == "" {
-			cmd = outbin
-		}
-		return runner.WithDefaultArgs(append([]string{cmd}, unit.CommandArgs...)), nil
+		return withStart(runner, runArgs(unit, outbin)), nil
 
 	default:
 		return nil, unknownStep(step)
