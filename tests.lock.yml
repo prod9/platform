@@ -132,6 +132,43 @@
         - name: exitcode
           data:
             - "0"
+- name: Platform \ Cargo Basic \ Init
+  commands:
+    - command: ./testbed.sh cargobasic init "Johnny Appleseed" "john@apple.com" "github.com/prod9/platform"
+      checks:
+        - name: ./testbeds/cargobasic/platform.toml
+          data:
+            - '-----BEGIN platform.toml-----'
+            - maintainer = "Johnny Appleseed <john@apple.com>"
+            - platform = "auto"
+            - repository = "github.com/prod9/platform"
+            - strategy = "timestamp"
+            - excludes = ["*.docker", "*.local", ".dockerignore", ".git", ".github", ".gitignore", ".idea", ".svelte-kit", ".vscode", "build", "deploy", "dist", "node_modules", "platform.toml", "target"]
+            - ""
+            - '[modules]'
+            - '  [modules.cargobasic]'
+            - '    workdir = "."'
+            - '    timeout = "1m0s"'
+            - '    framework = "cargo/basic"'
+            - '-----END platform.toml-----'
+            - ""
+        - name: ./testbeds/cargobasic/platform
+          data:
+            - '-----BEGIN platform-----'
+            - '#!/bin/sh'
+            - ""
+            - PLATFORM_VERSION="v0.8.1"
+            - ""
+            - go run "platform.prodigy9.co@$PLATFORM_VERSION" "$@"
+            - '-----END platform-----'
+            - ""
+- name: Platform \ Cargo Basic \ Build
+  commands:
+    - command: ./testbed.sh cargobasic -q build
+      checks:
+        - name: exitcode
+          data:
+            - "0"
 - name: Platform \ PNPM Basic \ Init
   commands:
     - command: ./testbed.sh pnpmbasic init "Johnny Appleseed" "john@apple.com" "github.com/prod9/platform"
@@ -250,16 +287,26 @@
         - name: exitcode
           data:
             - "0"
+        - name: stdout
+          data:
+            - ""
     - command: ./testbed.sh gobasic -q export
       checks:
         - name: exitcode
           data:
             - "0"
-    - command: test -f testbeds/gobasic/gobasic.docker
+        - name: stdout
+          data:
+            - ""
+    - command: sh ./testbeds/image-start.sh testbeds/gobasic/gobasic.docker
       checks:
         - name: exitcode
           data:
             - "0"
+        - name: stdout
+          data:
+            - '"Cmd":["gobasic"]'
+            - '"Entrypoint":["tini","--"]'
 - name: Platform \ Infra Init
   commands:
     - command: rm -rf testbeds/infra-init/.git testbeds/infra-init/vendor testbeds/infra-init/apps testbeds/infra-init/defaults.lua testbeds/infra-init/platform.toml testbeds/infra-init/platform testbeds/infra-init/k8s
