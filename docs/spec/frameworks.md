@@ -20,8 +20,19 @@ harness's unchanged one-minute per-test deadline ([testing.md](testing.md)).
 
 **`uv/basic` is intended, pending implementation**: the Python framework for projects
 managed by uv, specified in the stack note "uv" below. It is discovered on `uv.lock`,
-checked after `pnpm/basic` and before `Dockerfile` (row 6 below moves to 7), with layout
-`basic` and family `interpreted`.
+checked after `pnpm/basic` and before `Dockerfile`, with layout `basic` and family
+`interpreted`.
+
+**`cargo/basic` is intended, pending implementation**: the Rust framework for a single
+Cargo package, specified in the stack note "Cargo" below. It is discovered on
+`Cargo.toml`, checked after `go/basic` and before `pnpm/static`, with layout `basic` and
+family `native`. With both added, the discovery table below reads `Infra`, `GoWorkspace`,
+`GoBasic`, `CargoBasic`, `PNPMStatic`, `PNPMBasic`, `UVBasic`, `Dockerfile`.
+
+**The pnpm frameworks' provisioning and test step are intended, pending
+implementation**: Node from node-build at the version the repo's `.node-version` names,
+and a `test` step running `pnpm run --if-present test` (stack note "pnpm" below). Today
+Node comes from `tj/n` (`n install lts`) and the pnpm frameworks run no tests.
 
 ## The `Framework` contract
 
@@ -213,6 +224,25 @@ not just the static family.
 use `apk` and the names often coincide, which is exactly what makes the wrong lookup pass
 review. How to resolve one properly: [`../vendor/wolfi.md`](../vendor/wolfi.md).
 
+## Toolchains install at their own default paths
+
+A toolchain platform provisions goes where its own installer puts it when given no
+options. Platform sets no install-directory variable and invents no path of its own, so a
+toolchain inside a platform image sits where its documentation, and anyone who has
+installed it by hand, expects to find it. A cache volume mounts at the directory the tool
+already uses for its cache.
+
+Where an installer has no default location, platform uses the FHS place for locally
+installed software, `/usr/local`, which is already on `PATH`. node-build is the one such
+case: its command takes the destination as a required argument.
+
+| Toolchain | Installed by                  | Location                                                         |
+| --------- | ----------------------------- | ---------------------------------------------------------------- |
+| Go        | `GOTOOLCHAIN`                 | Go's module cache                                                |
+| Node      | node-build                    | `/usr/local` (no default exists)                                 |
+| Rust      | rustup                        | rustup's and Cargo's homes; binaries in `$HOME/.cargo/bin`       |
+| uv        | Astral's standalone installer | `~/.local/bin`; managed Pythons open (stack note "uv")           |
+
 ## Every runner starts under tini
 
 Every runner image a built-in framework produces runs its process under
@@ -316,14 +346,28 @@ either).
 
 ## Test-in-build is a hard gate
 
-The Go frameworks run the module's tests **inside the image build**, as their own `Step`
-ahead of the compile step: `GoBasic` execs `go test -v ./...`, `GoWorkspace` execs
-`go test -v` across every workspace module. Because Dagger fails the build on a non-zero
-exec, that step fails the run — **green tests are a
-baked-in, non-configurable precondition of a Go image** — a red suite is a failed build,
-and there is no skip-tests opt-out. `uv/basic` (pending implementation) runs pytest the
-same way, in its own `test` step (stack note "uv"). Full rationale:
+A framework runs the module's tests **inside the image build**, as their own `Step` ahead
+of the compile step, wherever its ecosystem has one test command its community agrees
+on. Because Dagger fails the build on a non-zero exec, that step fails the run — **green
+tests are a baked-in, non-configurable precondition of the image** — a red suite is a
+failed build, and there is no skip-tests opt-out. Full rationale:
 [test-in-build-is-a-hard-gate](../decisions/2026-07-05-test-in-build-is-a-hard-gate.md).
+
+**Platform runs only the ecosystem's own test command, never one it invents.** Where no
+single command is the community's, the framework has no test step rather than a
+platform-chosen runner:
+
+| Framework      | Test step                                                      |
+| -------------- | -------------------------------------------------------------- |
+| `go/basic`     | `go test -v ./...`                                             |
+| `go/workspace` | `go test -v` across every workspace module                     |
+| `cargo/basic`  | `cargo test --locked`                                          |
+| `pnpm/basic`   | `pnpm run --if-present test`                                   |
+| `pnpm/static`  | `pnpm run --if-present test`                                   |
+| `uv/basic`     | none: pytest and Django's `manage.py test` are both in use     |
+
+`--if-present` is pnpm's own flag: a package with no `test` script has no tests to run,
+and the step passes, as `go test` does over a package with no test files.
 
 ## The build step sees the repository
 
@@ -363,10 +407,42 @@ repository has no commit yet, such as right after `git init`.
   go.sum (and every member's in workspace) are copied and `go mod download`-ed before the
   full source, so the dependency layer keys on manifests alone. Runner carries only the
   compiled binary.
-- **pnpm** — Node comes from nodejs.org via `tj/n` (`n install lts`), corepack from the
-  npm registry (`npm install -g corepack`), and pnpm via corepack. `pnpm/basic` serves via
-  bare `node`; `pnpm/static` serves the built bundle with Caddy under the HTTP surface
-  above.
+- **Cargo** (`cargo/basic`, pending implementation) — a single Cargo package, named by its
+  `Cargo.toml`.
+
+  **rustup and Rust come from upstream, never the distro.** `StepBase` installs rustup
+  with its own installer (`sh.rustup.rs`, `--default-toolchain none -y`) at its default
+  homes, then installs the toolchain rustup's override rules select for the package: the
+  `rust-toolchain.toml` (or legacy `rust-toolchain`) file, else `stable`. Platform names no
+  Rust version. The registry cache under Cargo's home mounts a persistent volume,
+  `platform-cargo-cache`; `target/` stays in the build's own layers, so the compiled
+  binary is a file the runner can copy.
+
+  | Step           | Does                                                                                |
+  | -------------- | ----------------------------------------------------------------------------------- |
+  | `base`         | Wolfi base, build packages, rustup, the selected toolchain, the unit's env          |
+  | `deps`         | copies `Cargo.toml`, `Cargo.lock`, the toolchain file; `cargo fetch --locked`       |
+  | `test`         | the sources; `cargo test --locked`                                                  |
+  | `build`        | `cargo build --release --locked --bin <bin>`, the binary copied to `BinDir/<bin>`   |
+  | `build-runner` | bare base, runner packages, the unit's env, the binary, assets, the start command   |
+
+  **The binary is the module's name unless `cmd` names another**, as in `go/basic`:
+  `<bin>` is `cmd`, else the module's `[modules]` name, and CMD is that binary then `args`,
+  under tini. A crate whose binary target is named differently sets `cmd`; a name that
+  matches no target fails the build at `cargo build`, in cargo's own words.
+
+  Out by convention: Cargo workspaces (a workspace root's `Cargo.toml` also matches, and
+  builds as one package), system packages, and cross-compilation (the unit's arch is the
+  container's).
+- **pnpm** — Node comes from nodejs.org via node-build, installed to `/usr/local` at the
+  exact version the repo's `.node-version` names; corepack from the npm registry
+  (`npm install -g corepack`), and pnpm via corepack. node-build is fetched at its latest
+  release on every build, because its release carries the definitions of the Node versions
+  it can install, and an older node-build does not know a newer Node. node-build does not
+  read `.node-version` itself (only nodenv does): the framework reads the file, trimmed of
+  whitespace, and passes the version to `node-build <version> /usr/local`. `pnpm/basic`
+  serves via bare `node`; `pnpm/static` serves the built bundle with Caddy under the HTTP
+  surface above.
 
   **The `pnpm/basic` runner is the dependency stage plus the built bundle.** It repeats
   `StepBase` and `StepDeps` call for call, so Dagger reuses those layers and the runner's
@@ -413,19 +489,20 @@ repository has no commit yet, such as right after `git init`.
   identically either way — and cost a 1.13GB image where 96MB serves the same bytes.
 
   🚨 **Platform declares no Node or pnpm toolchain version — never pin them here.**
-  Node is whatever `n`
-  calls `lts`; pnpm is whatever the repo's `package.json` `packageManager` field says, which
-  corepack resolves per-project. Platform declares no Node or pnpm version of its own, and a
-  repo without `packageManager` is simply not built — platform is opinionated about how each
-  stack builds, and the way is to always declare it. This is the same rule as the Wolfi base
-  above: platform supplies no pin for this base or these two toolchains. Go toolchains
-  and baseline component versions retain their separately specified pins.
+  Node is the exact version in the repo's `.node-version`; pnpm is whatever the repo's
+  `package.json` `packageManager` field says, which corepack resolves per-project. Platform
+  declares no Node or pnpm version of its own, and a repo without `.node-version` or
+  `packageManager` is simply not built — platform is opinionated about how each stack
+  builds, and the way is to always declare it. `engines.node` is not read: it is a range,
+  and resolving a range would be platform's own reading of npm's semver grammar. This is
+  the same rule as the Wolfi base above: platform supplies no pin for this base or these
+  two toolchains. Go toolchains and baseline component versions retain their separately
+  specified pins.
 
   **Corepack is installed on its own, never assumed to ride with Node.** Node 25 and later
   no longer bundle corepack; its upstream, the Node.js project's `corepack` package, ships
-  on npm instead. Since Node 26 became `lts`, a Node install carries no `corepack`, so
-  provisioning installs it from npm with the npm that Node does carry, unpinned like Node
-  itself. Relying on the bundled copy fails every pnpm build with
+  on npm instead. A Node 25 or later install carries no `corepack`, so provisioning
+  installs it from npm with the npm that Node does carry, unpinned. Relying on the bundled copy fails every pnpm build with
   `exec: "corepack": executable file not found in $PATH`.
 
   🚨 **This provisioning is deliberate — never "simplify" it to distro packages.** Never
@@ -454,10 +531,12 @@ repository has no commit yet, such as right after `git init`.
   its `uv.lock`.
 
   **uv and Python come from Astral, never the distro.** `StepBase` installs uv with
-  Astral's standalone installer onto `PATH`, unpinned like Node; uv then downloads the
-  Python the project declares (`.python-version`, else `requires-python`) into
-  `/platform/python`, a path every user can read, so a pod running as non-root still
-  finds its interpreter. Platform names no Python version. Fixed environment:
+  Astral's standalone installer at its default location; uv then downloads the Python the
+  project declares (`.python-version`, else `requires-python`). Platform names no Python
+  version. **Open:** where that Python lives. uv's default is under the build user's home
+  (`~/.local/share/uv/python`), the venv keeps pointing at it, and a pod running as
+  non-root may not be able to read it; the uv slice settles this before code. Fixed
+  environment:
   `UV_PYTHON_PREFERENCE=only-managed` (never a distro Python), `UV_COMPILE_BYTECODE=1`,
   `UV_LINK_MODE=copy` (the uv cache is a mounted volume, `platform-uv-cache`, so packages
   are copied out of it, never hard-linked into it).
@@ -467,25 +546,24 @@ repository has no commit yet, such as right after `git init`.
   from its root. Every step works in `RunDir`, the venv is `RunDir/.venv` on `PATH`, and a
   host `.venv` is never copied in.
 
-  | Step           | Does                                                                                       |
-  | -------------- | ------------------------------------------------------------------------------------------ |
-  | `base`         | Wolfi base, build packages, uv, the env above, the unit's env                              |
+  | Step           | Does                                                                                                    |
+  | -------------- | ------------------------------------------------------------------------------------------------------- |
+  | `base`         | Wolfi base, build packages, uv, the env above, the unit's env                                           |
   | `deps`         | copies `pyproject.toml`, `uv.lock`, `.python-version`; `uv sync --frozen --no-dev --no-install-project` |
-  | `test`         | on a branch of `deps`: sources, `uv sync --frozen` (dev group), `uv run --frozen pytest`; passes `deps` through |
-  | `build-runner` | `deps` plus the sources, `uv sync --frozen --no-dev`, runner packages, the start command   |
+  | `build-runner` | `deps` plus the sources, `uv sync --frozen --no-dev`, runner packages, the start command                |
 
-  The dependency layer keys on the three manifests alone, as Go's does on `go.mod`. The
-  test step is the hard gate: it forces its branch to run and hands its input on
-  unchanged, so dev dependencies never reach the image. A project with no tests fails
-  the gate (pytest exits 5 when it collects none), as every uv project is expected to
-  carry a suite. The runner keeps the build packages: it descends from `deps`, the
+  The dependency layer keys on the three manifests alone, as Go's does on `go.mod`. There
+  is no test step: Python has no test command its community agrees on ("Test-in-build is a
+  hard gate" above). The runner keeps the build packages: it descends from `deps`, the
   interpreted family's rule, and a dependency built from source at runtime needs them.
 
-  **`cmd` is required; there is no default command.** Python has no convention platform
+  **A module sets `cmd`; there is no default command.** Python has no convention platform
   can read for "the app's process": `[project.scripts]` is installed only for a packaged
-  project, and Django runs through `manage.py`. A `uv/basic` module without `cmd` fails
-  its first step, naming the missing key. CMD is `cmd` then `args`, under tini: a Django
-  module sets `cmd = "python"`, `args = ["manage.py", "runserver", "0.0.0.0:8000"]`.
+  project, and Django runs through `manage.py`. Platform does not check for it
+  ([architecture.md](architecture.md), "`platform.toml` is not validated beyond
+  decoding"): a module without `cmd` builds an image with nothing to start. CMD is `cmd`
+  then `args`, under tini: a Django module sets `cmd = "python"`,
+  `args = ["manage.py", "runserver", "0.0.0.0:8000"]`.
 
   Out by convention: system packages and post-sync steps (a module needing them stays on
   `Dockerfile`), an image user (the pod's `securityContext` sets it), uv workspaces.

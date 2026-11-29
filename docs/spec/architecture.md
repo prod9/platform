@@ -100,6 +100,16 @@ graph `conf ← framework/scaffold ← framework ← scaffolding ← cmd`:
   the `https://` form a browser needs. A consumer that pastes `Repository` into a URL
   itself emits a broken link — the derivations exist so nobody has to know which form is
   stored.
+
+  **`platform.toml` is not validated beyond decoding.** An unknown key, or a key the
+  module's framework never reads, is silently ignored; a framework with no default for a
+  key it needs fails where it first uses the value. If a validation layer is ever added, it
+  has two owners and one place to run. `conf` checks the file: keys the TOML decoder left
+  undecoded, and keys with a fixed value set (`strategy`, `local_arch`, `publish_arch`). Each
+  framework declares the module keys it reads and which of them it requires, and one shared
+  check applies that declaration where a module becomes a `BuildUnit`. Both run in the
+  engine's Config phase ([engine.md](engine.md), "One observer, paired phases"), before any step starts, and
+  report every problem at once by its `modules.<name>.<key>` path. Nothing of this is built.
 - `framework/scaffold/` — **the one** files/templating mechanism: render templates with
   data. Generic — no discover, no orchestration, no per-type data; the driver writes
   finished bytes.

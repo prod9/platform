@@ -29,7 +29,8 @@ superseded moves to `../scratch/` — `spec/` holds current design only, never h
   templates vendored with `infra-lua`.
 - [`frameworks.md`](frameworks.md) — the framework catalog and order-sensitive discovery,
   the eight-method `Framework` contract, `Step`/`Plan`/`Execute`, layouts, runtime-shape
-  families, the Wolfi base, Node/pnpm provisioning, and the Go test-in-build gate.
+  families, the Wolfi base, toolchain install paths, per-stack provisioning (Go, Cargo,
+  pnpm, uv), and the test-in-build gate.
 - [`engine.md`](engine.md) — the reusable build driver: runner placement, `Session` +
   `Run`, the complete `Observer` lifecycle, publishing, registry credentials, and arch
   targets.
