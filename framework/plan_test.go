@@ -20,6 +20,7 @@ func TestPlanSteps(t *testing.T) {
 		{CargoBasic{}, []Step{StepBase, StepDeps, StepTest, StepBuild, StepBuildRunner}},
 		{PNPMBasic{}, []Step{StepBase, StepDeps, StepTest, StepBuild, StepBuildRunner}},
 		{PNPMStatic{}, []Step{StepBase, StepDeps, StepTest, StepBuild, StepBuildRunner}},
+		{UVBasic{}, []Step{StepBase, StepDeps, StepBuildRunner}},
 		{Dockerfile{}, []Step{StepBuild}},
 		{PlatformInfra{}, []Step{StepBuild}},
 	} {

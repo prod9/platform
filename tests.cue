@@ -21,6 +21,7 @@ let testbeds = [...{name: string, dir: string}] &
 	{name: "Cargo Basic", dir: "cargobasic"},
 	{name: "PNPM Basic", dir: "pnpmbasic"},
 	{name: "PNPM Static", dir: "pnpmstatic"},
+	{name: "UV Basic", dir: "uvbasic"},
 	{name: "Dockerfile", dir: "dockerfile"},
 ]
 

@@ -142,6 +142,7 @@ var (
 
 		// broadest — present in every project of their kind
 		PNPMBasic{},  // pnpm-lock.yaml
+		UVBasic{},    // uv.lock
 		Dockerfile{}, // Dockerfile, in any repo
 	}
 )

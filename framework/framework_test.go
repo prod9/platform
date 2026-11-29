@@ -24,6 +24,7 @@ func TestDiscover_uniformDispatch(t *testing.T) {
 		{"cargobasic", "cargo/basic"},
 		{"pnpmbasic", "pnpm/basic"},
 		{"pnpmstatic", "pnpm/static"},
+		{"uvbasic", "uv/basic"},
 		{"dockerfile", "dockerfile"},
 	}
 
