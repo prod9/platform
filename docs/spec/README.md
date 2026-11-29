@@ -28,7 +28,7 @@ superseded moves to `../scratch/` — `spec/` holds current design only, never h
   `require` over the libraries vendored under `vendor/`, `platform.vars`, and the
   templates vendored with `infra-lua`.
 - [`frameworks.md`](frameworks.md) — the framework catalog and order-sensitive discovery,
-  the eight-method `Framework` contract, `Step`/`Plan`/`Execute`, layouts, runtime-shape
+  the nine-method `Framework` contract, `Step`/`Plan`/`Execute`, layouts, runtime-shape
   families, the Wolfi base, toolchain install paths, per-stack provisioning (Go, Cargo,
   pnpm, uv), and the test-in-build gate.
 - [`engine.md`](engine.md) — the reusable build driver: runner placement, `Session` +

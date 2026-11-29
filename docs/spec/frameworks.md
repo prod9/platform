@@ -14,9 +14,13 @@ mechanism and `scaffolding/` orchestration behind `cmd/init_cmd.go` — read
 
 The intended default module timeout is **5m for pnpm frameworks**, while non-pnpm
 frameworks retain **1m**. This is an explicit user-approved budget change, pending
-implementation: `conf.ModuleDefaults` still applies 1m to every module today. A module's
-explicit timeout remains authoritative. Module step timeouts are separate from the smoke
-harness's unchanged one-minute per-test deadline ([testing.md](testing.md)).
+implementation: `conf.ModuleDefaults` still applies 1m to every module today. The
+default belongs to the framework, the owner of what a build of its stack costs: `conf`
+leaves an unset `timeout` unset, the unit takes the module's `timeout` when it has one and
+the framework's `DefaultTimeout()` otherwise, and `Scaffold` seeds the framework's default
+into a fresh `platform.toml`. A module's explicit timeout remains authoritative. Module
+step timeouts are separate from the smoke harness's unchanged one-minute per-test
+deadline ([testing.md](testing.md)).
 
 **`uv/basic` is intended, pending implementation**: the Python framework for projects
 managed by uv, specified in the stack note "uv" below. It is discovered on `uv.lock`,
@@ -38,7 +42,7 @@ Node comes from `tj/n` (`n install lts`) and the pnpm frameworks run no tests.
 
 A framework is a stateless value (an empty struct) implementing `framework.Framework`. It
 carries per-stack knowledge and nothing else — no config, no engine handle, no build
-state. Eight methods:
+state. Nine methods:
 
 | Method                                                    | Returns   | Role                                                                 |
 | --------------------------------------------------------- | --------- | -------------------------------------------------------------------- |
@@ -48,6 +52,7 @@ state. Eight methods:
 | `Vendors() []scaffold.Vendor`                             | libraries | Git-subtree libraries init vendors before planning (usually nil)     |
 | `ScaffoldVars(wd) []string`                               | inputs    | Operator inputs to prompt at init, by name (usually nil)             |
 | `Scaffold(ctx, wd, env, inputs) Spec`                     | seed      | The framework's full, **resolved** contribution (below)              |
+| `DefaultTimeout() time.Duration`                          | budget    | Per-step timeout of a module that sets no `timeout`                  |
 | `Plan(*BuildUnit) []Step`                                 | steps     | The ordered steps this unit's build is made of                       |
 | `Execute(ctx, client, *BuildUnit, Step, in) (out, error)` | container | Run **one** step: container in → container out                       |
 
@@ -436,9 +441,9 @@ repository has no commit yet, such as right after `git init`.
   container's).
 - **pnpm** — Node comes from nodejs.org via node-build, installed to `/usr/local` at the
   exact version the repo's `.node-version` names; corepack from the npm registry
-  (`npm install -g corepack`), and pnpm via corepack. node-build is fetched at its latest
-  release on every build, because its release carries the definitions of the Node versions
-  it can install, and an older node-build does not know a newer Node. node-build does not
+  (`npm install -g corepack`), and pnpm via corepack. node-build is cloned from its default
+  branch, because node-build itself carries the definitions of the Node versions it can
+  install, and an older node-build does not know a newer Node. node-build does not
   read `.node-version` itself (only nodenv does): the framework reads the file, trimmed of
   whitespace, and passes the version to `node-build <version> /usr/local`. `pnpm/basic`
   serves via bare `node`; `pnpm/static` serves the built bundle with Caddy under the HTTP

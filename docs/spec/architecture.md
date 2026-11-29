@@ -113,7 +113,7 @@ graph `conf ← framework/scaffold ← framework ← scaffolding ← cmd`:
 - `framework/scaffold/` — **the one** files/templating mechanism: render templates with
   data. Generic — no discover, no orchestration, no per-type data; the driver writes
   finished bytes.
-- `framework/` — the `Framework` contract (eight methods — [`frameworks.md`](frameworks.md)
+- `framework/` — the `Framework` contract (nine methods — [`frameworks.md`](frameworks.md)
   is canonical), the concrete frameworks, the package-level `Discover(wd)` resolver, the
   interpret stage (config → `BuildUnit`s), and the per-stack build strategies. **Stack
   discovery is a scaffold-time concern** — the build path reads `[modules]`, never
