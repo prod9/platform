@@ -243,6 +243,45 @@
         - name: exitcode
           data:
             - "0"
+- name: Platform \ UV Basic \ Init
+  commands:
+    - command: ./testbed.sh uvbasic init "Johnny Appleseed" "john@apple.com" "github.com/prod9/platform"
+      checks:
+        - name: ./testbeds/uvbasic/platform.toml
+          data:
+            - '-----BEGIN platform.toml-----'
+            - maintainer = "Johnny Appleseed <john@apple.com>"
+            - platform = "auto"
+            - repository = "github.com/prod9/platform"
+            - strategy = "timestamp"
+            - excludes = ["*.docker", "*.local", ".dockerignore", ".git", ".github", ".gitignore", ".idea", ".svelte-kit", ".vscode", "build", "deploy", "dist", "node_modules", "platform.toml", "target"]
+            - ""
+            - '[modules]'
+            - '  [modules.uvbasic]'
+            - '    workdir = "."'
+            - '    timeout = "1m0s"'
+            - '    framework = "uv/basic"'
+            - '    cmd = "python"'
+            - '    args = ["main.py"]'
+            - '-----END platform.toml-----'
+            - ""
+        - name: ./testbeds/uvbasic/platform
+          data:
+            - '-----BEGIN platform-----'
+            - '#!/bin/sh'
+            - ""
+            - PLATFORM_VERSION="v0.8.1"
+            - ""
+            - go run "platform.prodigy9.co@$PLATFORM_VERSION" "$@"
+            - '-----END platform-----'
+            - ""
+- name: Platform \ UV Basic \ Build
+  commands:
+    - command: ./testbed.sh uvbasic -q build
+      checks:
+        - name: exitcode
+          data:
+            - "0"
 - name: Platform \ Dockerfile \ Init
   commands:
     - command: ./testbed.sh dockerfile init "Johnny Appleseed" "john@apple.com" "github.com/prod9/platform"
