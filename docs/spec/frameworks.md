@@ -12,31 +12,22 @@ mechanism and `scaffolding/` orchestration behind `cmd/init_cmd.go` — read
 
 ## Intended catalog changes pending implementation
 
-The intended default module timeout is **5m for pnpm frameworks**, while non-pnpm
-frameworks retain **1m**. This is an explicit user-approved budget change, pending
-implementation: `conf.ModuleDefaults` still applies 1m to every module today. The
-default belongs to the framework, the owner of what a build of its stack costs: `conf`
-leaves an unset `timeout` unset, the unit takes the module's `timeout` when it has one and
-the framework's `DefaultTimeout()` otherwise, and `Scaffold` seeds the framework's default
-into a fresh `platform.toml`. A module's explicit timeout remains authoritative. Module
-step timeouts are separate from the smoke harness's unchanged one-minute per-test
-deadline ([testing.md](testing.md)).
-
 **`uv/basic` is intended, pending implementation**: the Python framework for projects
 managed by uv, specified in the stack note "uv" below. It is discovered on `uv.lock`,
 checked after `pnpm/basic` and before `Dockerfile`, with layout `basic` and family
 `interpreted`.
 
-**`cargo/basic` is intended, pending implementation**: the Rust framework for a single
-Cargo package, specified in the stack note "Cargo" below. It is discovered on
-`Cargo.toml`, checked after `go/basic` and before `pnpm/static`, with layout `basic` and
-family `native`. With both added, the discovery table below reads `Infra`, `GoWorkspace`,
-`GoBasic`, `CargoBasic`, `PNPMStatic`, `PNPMBasic`, `UVBasic`, `Dockerfile`.
+## Step timeouts belong to the framework
 
-**The pnpm frameworks' provisioning and test step are intended, pending
-implementation**: Node from node-build at the version the repo's `.node-version` names,
-and a `test` step running `pnpm run --if-present test` (stack note "pnpm" below). Today
-Node comes from `tj/n` (`n install lts`) and the pnpm frameworks run no tests.
+A module's `timeout` is the budget of each of its steps. A module that sets none gets its
+framework's `DefaultTimeout()`: **5m for the pnpm frameworks**, whose base step provisions
+Node and whose deps step runs a full install, and **1m for every other framework**. The
+framework owns the value because it knows what a build of its stack costs: `conf` leaves
+an unset `timeout` unset, the unit takes the module's `timeout` when it has one and the
+framework's default otherwise, and `Scaffold` seeds the framework's default into a fresh
+`platform.toml`. A module's explicit timeout remains authoritative. Module step timeouts
+are separate from the smoke harness's unchanged one-minute per-test deadline
+([testing.md](testing.md)).
 
 ## The `Framework` contract
 
@@ -156,9 +147,10 @@ Implemented order and detection rules:
 | 1 | `Infra`       | `platform/infra` | `basic`     | `custom`      | Dir name contains `infra` (glob, not a file) |
 | 2 | `GoWorkspace` | `go/workspace`   | `workspace` | `native`      | `go.work`                                    |
 | 3 | `GoBasic`     | `go/basic`       | `basic`     | `native`      | `go.mod`                                     |
-| 4 | `PNPMStatic`  | `pnpm/static`    | `basic`     | `static`      | `astro.config.mjs`                           |
-| 5 | `PNPMBasic`   | `pnpm/basic`     | `basic`     | `interpreted` | `pnpm-lock.yaml`                             |
-| 6 | `Dockerfile`  | `dockerfile`     | `basic`     | `custom`      | `Dockerfile`                                 |
+| 4 | `CargoBasic`  | `cargo/basic`    | `basic`     | `native`      | `Cargo.toml`                                 |
+| 5 | `PNPMStatic`  | `pnpm/static`    | `basic`     | `static`      | `astro.config.mjs`                           |
+| 6 | `PNPMBasic`   | `pnpm/basic`     | `basic`     | `interpreted` | `pnpm-lock.yaml`                             |
+| 7 | `Dockerfile`  | `dockerfile`     | `basic`     | `custom`      | `Dockerfile`                                 |
 
 **There is no Node workspace framework.** `pnpm/workspace` was removed: the Node ecosystem
 has no shared way to declare a workspace or to ship one member of it, and pnpm reads its
@@ -180,7 +172,10 @@ Why the order holds:
 - **`pnpm-workspace.yaml` is not a workspace marker.** From pnpm v10 every repo carries
   it — it is where all non-auth settings live, including the `allowBuilds` approvals a
   single-package repo must commit — so no framework discovers on it.
-- **Static before basic** (4 before 5) — an Astro project carries `pnpm-lock.yaml` too;
+- **Cargo among the single-project markers** (4) — `Cargo.toml` overlaps no other marker;
+  a repo with both a Go module and a Cargo package at its root builds as Go, which is
+  first.
+- **Static before basic** (5 before 6) — an Astro project carries `pnpm-lock.yaml` too;
   the `astro.config.mjs` signal is the more specific one and must be checked first, else
   every Astro repo detects as `pnpm/basic`.
 - **Dockerfile last** — the escape hatch. It bypasses the Wolfi base and package
@@ -264,7 +259,7 @@ running as PID 1 that installs no handler of its own (Node does not, for `SIGTER
 ignores `SIGTERM` until Kubernetes kills it after the grace period, and ignores `Ctrl-C`
 under `preview`.
 
-One unit owns the start command: `withStart` in `framework/base.go` sets both ENTRYPOINT
+One unit owns the start command: `withTiniStart` in `framework/base.go` sets both ENTRYPOINT
 and CMD; every runner's last step calls it, and no framework sets an entrypoint or default
 args any other way. `tini` itself is in `withRunnerPkgs`' fixed set,
 which every runner already applies. A new framework's runner therefore gets tini by
@@ -412,8 +407,7 @@ repository has no commit yet, such as right after `git init`.
   go.sum (and every member's in workspace) are copied and `go mod download`-ed before the
   full source, so the dependency layer keys on manifests alone. Runner carries only the
   compiled binary.
-- **Cargo** (`cargo/basic`, pending implementation) — a single Cargo package, named by its
-  `Cargo.toml`.
+- **Cargo** (`cargo/basic`) — a single Cargo package, named by its `Cargo.toml`.
 
   **rustup and Rust come from upstream, never the distro.** `StepBase` installs rustup
   with its own installer (`sh.rustup.rs`, `-y --no-modify-path --profile minimal
