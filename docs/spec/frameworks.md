@@ -241,7 +241,7 @@ case: its command takes the destination as a required argument.
 | Go        | `GOTOOLCHAIN`                 | Go's module cache                                                |
 | Node      | node-build                    | `/usr/local` (no default exists)                                 |
 | Rust      | rustup                        | rustup's and Cargo's homes; binaries in `$HOME/.cargo/bin`       |
-| uv        | Astral's standalone installer | `~/.local/bin`; managed Pythons open (stack note "uv")           |
+| uv        | Astral's standalone installer | `~/.local/bin`; managed Pythons in `~/.local/share/uv/python`    |
 
 ## Every runner starts under tini
 
@@ -538,10 +538,11 @@ repository has no commit yet, such as right after `git init`.
   **uv and Python come from Astral, never the distro.** `StepBase` installs uv with
   Astral's standalone installer at its default location; uv then downloads the Python the
   project declares (`.python-version`, else `requires-python`). Platform names no Python
-  version. **Open:** where that Python lives. uv's default is under the build user's home
-  (`~/.local/share/uv/python`), the venv keeps pointing at it, and a pod running as
-  non-root may not be able to read it; the uv slice settles this before code. Fixed
-  environment:
+  version. That Python stays at uv's default location, under the build user's home
+  (`~/.local/share/uv/python`, so `/root/...`), and the venv keeps pointing at it; the
+  runner carries it there. Runners run as root, and a pod that runs the image as another
+  user may not be able to read it: making runners work without root is a privilege-drop
+  slice, not yet specified, that covers every framework. Fixed environment:
   `UV_PYTHON_PREFERENCE=only-managed` (never a distro Python), `UV_COMPILE_BYTECODE=1`,
   `UV_LINK_MODE=copy` (the uv cache is a mounted volume, `platform-uv-cache`, so packages
   are copied out of it, never hard-linked into it).
@@ -571,7 +572,7 @@ repository has no commit yet, such as right after `git init`.
   `args = ["manage.py", "runserver", "0.0.0.0:8000"]`.
 
   Out by convention: system packages and post-sync steps (a module needing them stays on
-  `Dockerfile`), an image user (the pod's `securityContext` sets it), uv workspaces.
+  `Dockerfile`), an image user (runners run as root, above), uv workspaces.
 - **Dockerfile** — `host.DockerBuild` on the user's `Dockerfile`; env becomes build args.
   Discouraged: bypasses Wolfi, the apk cache, and package conventions; warns at build
   time.
