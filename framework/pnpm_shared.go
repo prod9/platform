@@ -1,29 +1,52 @@
 package framework
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
+	"time"
 
 	"dagger.io/dagger"
 )
 
 const defaultNodeBin = "/usr/local/bin/node" // run command for non-static pnpm builds
 
-// nInstallScript installs the Node runtime pnpm rides on, from nodejs.org via tj/n.
-var nInstallScript = strings.TrimSpace(`
+// nodeInstallScript installs the Node runtime pnpm rides on: node-build from its default
+// branch, which carries the newest Node definitions, then the version in $1 into
+// /usr/local, the FHS prefix, because node-build has no default destination.
+var nodeInstallScript = strings.TrimSpace(`
 set -xe
-curl -fsSL https://raw.githubusercontent.com/tj/n/master/bin/n | \
-	bash -s install lts
+git clone --depth 1 https://github.com/nodenv/node-build.git /tmp/node-build
+PREFIX=/usr/local /tmp/node-build/install.sh
+rm -rf /tmp/node-build
+node-build "$1" /usr/local
 `)
 
-// withPNPM provisions pnpm — the runtime beneath it via tj/n, then corepack, which is how
-// pnpm itself arrives. No version is ours to name: `lts` is a moving target on purpose,
+// pnpmTimeout is the pnpm frameworks' per-step budget: provisioning Node and a full
+// dependency install outrun the standard minute. Embed it to satisfy DefaultTimeout.
+type pnpmTimeout struct{}
+
+func (pnpmTimeout) DefaultTimeout() time.Duration { return 5 * time.Minute }
+
+// readNodeVersion is the exact Node version the repo commits in .node-version. node-build
+// does not read the file itself (only nodenv does), and a repo without one is not built.
+func readNodeVersion(workdir string) (string, error) {
+	buf, err := os.ReadFile(filepath.Join(workdir, ".node-version"))
+	if err != nil {
+		return "", err
+	}
+	return strings.TrimSpace(string(buf)), nil
+}
+
+// withPNPM provisions pnpm — the runtime beneath it via node-build at the repo's own
+// version, then corepack, which is how pnpm itself arrives. No version is ours to name:
 // corepack follows its own latest, and corepack resolves pnpm from the repo's own
 // packageManager field — a repo that declares none is not built. Node 25 and later ship
 // no corepack, so it comes from npm rather than with Node (docs/spec/frameworks.md).
-func withPNPM(base *dagger.Container) *dagger.Container {
+func withPNPM(base *dagger.Container, nodeVersion string) *dagger.Container {
 	return base.
-		WithNewFile("/install-n.sh", nInstallScript).
-		WithExec([]string{"/usr/bin/bash", "/install-n.sh"}).
+		WithNewFile("/install-node.sh", nodeInstallScript).
+		WithExec([]string{"/usr/bin/bash", "/install-node.sh", nodeVersion}).
 		WithExec([]string{"npm", "install", "--global", "corepack"}).
 		WithExec([]string{"corepack", "enable", "pnpm"})
 }
@@ -52,4 +75,13 @@ func withPNPMDeps(base *dagger.Container, host *dagger.Directory) *dagger.Contai
 			},
 		}).
 		WithExec([]string{"pnpm", "i"})
+}
+
+// withPNPMTest copies the source and runs the repo's own test script, the community's
+// command; --if-present lets a package with no test script pass, as go test does over a
+// package with no test files (docs/spec/frameworks.md, "Test-in-build is a hard gate").
+func withPNPMTest(base *dagger.Container, host *dagger.Directory) *dagger.Container {
+	return base.
+		WithDirectory(".", host).
+		WithExec([]string{"pnpm", "run", "--if-present", "test"})
 }

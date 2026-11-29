@@ -12,6 +12,7 @@ import (
 type Dockerfile struct {
 	noScaffoldVars
 	noVendors
+	standardTimeout
 }
 
 var _ Framework = Dockerfile{}

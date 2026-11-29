@@ -88,12 +88,17 @@ func unitFromModule(cfg *conf.Model, name string, mod *conf.Module, arch, versio
 	modpath := filepath.Join(cfg.ConfigDir, mod.WorkDir)
 	modpath = filepath.Clean(modpath)
 
+	timeout := fw.DefaultTimeout()
+	if mod.Timeout > 0 {
+		timeout = mod.Timeout.Duration()
+	}
+
 	return &BuildUnit{
 		Framework: fw,
 
 		Name:     name,
 		WorkDir:  modpath,
-		Timeout:  mod.Timeout.Duration(),
+		Timeout:  timeout,
 		Arch:     resolveArch(arch),
 		Excludes: cfg.Excludes,
 

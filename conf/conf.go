@@ -8,7 +8,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"time"
 
 	"github.com/BurntSushi/toml"
 	"platform.prodigy9.co/internal/termlog"
@@ -46,7 +45,7 @@ type (
 
 	Module struct {
 		WorkDir   string           `toml:"workdir,omitempty"` // relative to platform.toml; "." when unset
-		Timeout   timeouts.Timeout `toml:"timeout,omitempty"`
+		Timeout   timeouts.Timeout `toml:"timeout,omitempty"` // unset: the framework's DefaultTimeout
 		Framework string           `toml:"framework,omitempty"`
 
 		// Builder is the deprecated legacy key for Framework — read as an alias
@@ -90,10 +89,6 @@ var (
 			"target",
 		},
 		Modules: map[string]*Module{},
-	}
-
-	ModuleDefaults = &Module{
-		Timeout: timeouts.From(1 * time.Minute),
 	}
 )
 
@@ -149,10 +144,6 @@ func (p *Model) assignDefaults() {
 	}
 
 	for name, mod := range p.Modules {
-		if mod.Timeout <= 0 {
-			mod.Timeout = ModuleDefaults.Timeout
-		}
-
 		// Fold the deprecated `builder` key into `framework`; the canonical key wins
 		// when both appear. Cleared so a re-encode emits only `framework`. The
 		// deprecation note fires whenever the old key is read, folded or dropped.

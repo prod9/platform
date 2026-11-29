@@ -17,8 +17,8 @@ func TestPlanSteps(t *testing.T) {
 	}{
 		{GoBasic{}, []Step{StepBase, StepDeps, StepTest, StepBuild, StepBuildRunner}},
 		{GoWorkspace{}, []Step{StepBase, StepDeps, StepTest, StepBuild, StepBuildRunner}},
-		{PNPMBasic{}, []Step{StepBase, StepDeps, StepBuild, StepBuildRunner}},
-		{PNPMStatic{}, []Step{StepBase, StepDeps, StepBuild, StepBuildRunner}},
+		{PNPMBasic{}, []Step{StepBase, StepDeps, StepTest, StepBuild, StepBuildRunner}},
+		{PNPMStatic{}, []Step{StepBase, StepDeps, StepTest, StepBuild, StepBuildRunner}},
 		{Dockerfile{}, []Step{StepBuild}},
 		{PlatformInfra{}, []Step{StepBuild}},
 	} {

@@ -11,6 +11,7 @@ import (
 type PNPMBasic struct {
 	noScaffoldVars
 	noVendors
+	pnpmTimeout
 }
 
 var _ Framework = PNPMBasic{}
@@ -27,7 +28,7 @@ func (fw PNPMBasic) Scaffold(ctx context.Context, wd string, _ scaffold.Env, _ m
 }
 
 func (PNPMBasic) Plan(*BuildUnit) []Step {
-	return []Step{StepBase, StepDeps, StepBuild, StepBuildRunner}
+	return []Step{StepBase, StepDeps, StepTest, StepBuild, StepBuildRunner}
 }
 
 func (PNPMBasic) Execute(ctx context.Context, client *dagger.Client, unit *BuildUnit, step Step, in *dagger.Container) (container *dagger.Container, err error) {
@@ -35,11 +36,16 @@ func (PNPMBasic) Execute(ctx context.Context, client *dagger.Client, unit *Build
 
 	host := unitHost(client, unit)
 
+	nodeVersion, err := readNodeVersion(unit.WorkDir)
+	if err != nil {
+		return nil, err
+	}
+
 	switch step {
 	case StepBase:
 		builder := BaseImageForUnit(client, unit)
 		builder = withBuildPkgs(builder)
-		builder = withPNPM(builder)
+		builder = withPNPM(builder, nodeVersion)
 		builder = withPNPMPkgCache(client, builder)
 
 		builder = withUnitEnv(builder, unit)
@@ -48,14 +54,16 @@ func (PNPMBasic) Execute(ctx context.Context, client *dagger.Client, unit *Build
 	case StepDeps:
 		return withPNPMDeps(in, host), nil
 
+	case StepTest:
+		return withPNPMTest(in, host), nil
+
 	case StepBuild:
 		var repo repository
 		if repo, err = findRepository(ctx, unit.WorkDir); err != nil {
 			return nil, err
 		}
 
-		builder := in.WithDirectory(".", host)
-		builder = withRepository(client, builder, repo)
+		builder := withRepository(client, in, repo)
 		builder = withBuildEnv(builder, unit, repo.revision)
 		return builder.WithExec([]string{"pnpm", "build"}), nil
 
@@ -69,7 +77,7 @@ func (PNPMBasic) Execute(ctx context.Context, client *dagger.Client, unit *Build
 		// copy from another image. Re-derived rather than threaded.
 		runner := BaseImageForUnit(client, unit)
 		runner = withBuildPkgs(runner)
-		runner = withPNPM(runner)
+		runner = withPNPM(runner, nodeVersion)
 		runner = withPNPMPkgCache(client, runner)
 		runner = withUnitEnv(runner, unit)
 		runner = withPNPMDeps(runner, host)

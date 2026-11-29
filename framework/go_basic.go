@@ -13,6 +13,7 @@ import (
 type GoBasic struct {
 	noScaffoldVars
 	noVendors
+	standardTimeout
 }
 
 var _ Framework = GoBasic{}

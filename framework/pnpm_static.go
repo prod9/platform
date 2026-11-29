@@ -11,6 +11,7 @@ import (
 type PNPMStatic struct {
 	noScaffoldVars
 	noVendors
+	pnpmTimeout
 }
 
 var _ Framework = PNPMStatic{}
@@ -27,7 +28,7 @@ func (fw PNPMStatic) Scaffold(ctx context.Context, wd string, _ scaffold.Env, _ 
 }
 
 func (PNPMStatic) Plan(*BuildUnit) []Step {
-	return []Step{StepBase, StepDeps, StepBuild, StepBuildRunner}
+	return []Step{StepBase, StepDeps, StepTest, StepBuild, StepBuildRunner}
 }
 
 func (PNPMStatic) Execute(ctx context.Context, client *dagger.Client, unit *BuildUnit, step Step, in *dagger.Container) (container *dagger.Container, err error) {
@@ -35,11 +36,16 @@ func (PNPMStatic) Execute(ctx context.Context, client *dagger.Client, unit *Buil
 
 	host := unitHost(client, unit)
 
+	nodeVersion, err := readNodeVersion(unit.WorkDir)
+	if err != nil {
+		return nil, err
+	}
+
 	switch step {
 	case StepBase:
 		builder := BaseImageForUnit(client, unit)
 		builder = withBuildPkgs(builder)
-		builder = withPNPM(builder)
+		builder = withPNPM(builder, nodeVersion)
 		builder = withPNPMPkgCache(client, builder)
 
 		builder = withUnitEnv(builder, unit)
@@ -48,14 +54,16 @@ func (PNPMStatic) Execute(ctx context.Context, client *dagger.Client, unit *Buil
 	case StepDeps:
 		return withPNPMDeps(in, host), nil
 
+	case StepTest:
+		return withPNPMTest(in, host), nil
+
 	case StepBuild:
 		var repo repository
 		if repo, err = findRepository(ctx, unit.WorkDir); err != nil {
 			return nil, err
 		}
 
-		builder := in.WithDirectory(".", host)
-		builder = withRepository(client, builder, repo)
+		builder := withRepository(client, in, repo)
 		builder = withBuildEnv(builder, unit, repo.revision)
 		return builder.WithExec([]string{"pnpm", "build"}), nil
 

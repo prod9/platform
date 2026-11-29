@@ -13,6 +13,7 @@ import (
 type GoWorkspace struct {
 	noScaffoldVars
 	noVendors
+	standardTimeout
 }
 
 var _ Framework = GoWorkspace{}

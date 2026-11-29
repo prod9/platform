@@ -7,10 +7,12 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"dagger.io/dagger"
 	"platform.prodigy9.co/conf"
 	"platform.prodigy9.co/framework/scaffold"
+	"platform.prodigy9.co/internal/timeouts"
 )
 
 var (
@@ -62,6 +64,10 @@ type (
 		// answers to ScaffoldVars. The driver just writes what it gets.
 		Scaffold(ctx context.Context, wd string, env scaffold.Env, inputs map[string]string) (scaffold.Spec, error)
 
+		// DefaultTimeout is the per-step budget of a module that sets no `timeout`. The
+		// framework owns it because it knows what a build of its stack costs.
+		DefaultTimeout() time.Duration
+
 		// Plan returns the ordered steps this unit's build is made of. It is pure — the
 		// framework stores nothing between calls, so a plan can be recomputed at any time
 		// and the engine always drives the latest one.
@@ -99,6 +105,12 @@ func (noScaffoldVars) ScaffoldVars(string) []string { return nil }
 type noVendors struct{}
 
 func (noVendors) Vendors() []scaffold.Vendor { return nil }
+
+// standardTimeout is the per-step budget of every framework without a heavier toolchain of
+// its own to provision. Embed it to satisfy DefaultTimeout.
+type standardTimeout struct{}
+
+func (standardTimeout) DefaultTimeout() time.Duration { return 1 * time.Minute }
 
 // String makes Step a Stringer, so anything reporting a step — logs, an engine Observer —
 // names it without reaching for a conversion.
@@ -165,12 +177,14 @@ func hasFile(wd, filename string) bool {
 // frameworks, with WorkDir set per layout (workspace layouts nest the module under
 // ./<name>, basic ones sit at the root). The driver keys it by the directory name.
 func defaultModule(fw Framework, wd string) *conf.Module {
-	mod := *conf.ModuleDefaults
-	mod.Framework = fw.Name()
+	workdir := "."
 	if fw.Layout() == LayoutWorkspace {
-		mod.WorkDir = "./" + filepath.Base(wd)
-	} else {
-		mod.WorkDir = "."
+		workdir = "./" + filepath.Base(wd)
 	}
-	return &mod
+
+	return &conf.Module{
+		WorkDir:   workdir,
+		Timeout:   timeouts.From(fw.DefaultTimeout()),
+		Framework: fw.Name(),
+	}
 }

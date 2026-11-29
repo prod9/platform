@@ -29,7 +29,10 @@ const (
 // kustomize-controller applies the extracted YAML — no bespoke OCI pusher (see the
 // infra-publishes-as-plain-image decision). It is a real framework module so infra
 // delivery is the ordinary `publish` verb.
-type PlatformInfra struct{ noScaffoldVars }
+type PlatformInfra struct {
+	noScaffoldVars
+	standardTimeout
+}
 
 var _ Framework = PlatformInfra{}
 

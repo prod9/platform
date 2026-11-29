@@ -4,9 +4,11 @@ import (
 	"runtime"
 	"sort"
 	"testing"
+	"time"
 
 	r "github.com/stretchr/testify/require"
 	"platform.prodigy9.co/conf"
+	"platform.prodigy9.co/internal/timeouts"
 )
 
 func unitsTestModel() *conf.Model {
@@ -48,6 +50,35 @@ func TestUnitsRejectsUnknownModule(t *testing.T) {
 	units, err := Units(unitsTestModel(), []string{"nope"}, "auto", "")
 	r.ErrorIs(t, err, ErrBadModule)
 	r.Nil(t, units)
+}
+
+// TestUnitsTimeout pins who owns the step budget (docs/spec/frameworks.md, "Intended
+// catalog changes"): a module's own timeout wins, and a module that sets none gets its
+// framework's default — 5m for pnpm, 1m for the rest.
+func TestUnitsTimeout(t *testing.T) {
+	cfg := &conf.Model{
+		ConfigDir: "/repo",
+		Modules: map[string]*conf.Module{
+			"api":  {Framework: "go/basic"},
+			"web":  {Framework: "pnpm/basic"},
+			"site": {Framework: "pnpm/static"},
+			"slow": {Framework: "go/basic", Timeout: timeouts.From(3 * time.Minute)},
+		},
+	}
+
+	units, err := Units(cfg, nil, "auto", "")
+	r.NoError(t, err)
+
+	got := map[string]time.Duration{}
+	for _, unit := range units {
+		got[unit.Name] = unit.Timeout
+	}
+	r.Equal(t, map[string]time.Duration{
+		"api":  1 * time.Minute,
+		"web":  5 * time.Minute,
+		"site": 5 * time.Minute,
+		"slow": 3 * time.Minute,
+	}, got)
 }
 
 func unitNames(units []*BuildUnit) []string {
