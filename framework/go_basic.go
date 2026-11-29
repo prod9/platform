@@ -87,7 +87,7 @@ func (GoBasic) Execute(ctx context.Context, client *dagger.Client, unit *BuildUn
 		runner = runner.WithFile(BinDir+"/"+outbin, in.File(BinDir+"/"+outbin))
 		runner = withUnitAssets(runner, in, unit)
 
-		return withStart(runner, runArgs(unit, outbin)), nil
+		return withTiniStart(runner, runArgs(unit, outbin)), nil
 
 	default:
 		return nil, unknownStep(step)

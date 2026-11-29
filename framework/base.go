@@ -105,11 +105,11 @@ func withRunnerPkgs(base *dagger.Container, pkgs ...string) *dagger.Container {
 	return withPkgs(base, append(set, pkgs...)...)
 }
 
-// withStart is the only place a runner sets how its image starts: tini as PID 1, the
+// withTiniStart is the only place a runner sets how its image starts: tini as PID 1, the
 // module's argv as CMD, so a deploy that overrides the process with `args` keeps tini
 // (docs/spec/frameworks.md, "Every runner starts under tini"). tini comes from
 // withRunnerPkgs.
-func withStart(runner *dagger.Container, argv []string) *dagger.Container {
+func withTiniStart(runner *dagger.Container, argv []string) *dagger.Container {
 	return runner.
 		WithEntrypoint([]string{"tini", "--"}).
 		WithDefaultArgs(argv)
