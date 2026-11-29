@@ -424,11 +424,16 @@ repository has no commit yet, such as right after `git init`.
   mounts a persistent volume, `platform-cargo-cache`; `target/` stays in the build's own
   layers, so the compiled binary is a file the runner can copy.
 
+  The dependency step copies the whole package, not the two manifests Go's copies: Cargo
+  refuses a manifest with no target (`src/main.rs`, `src/lib.rs`, `[lib]` or `[[bin]]`), so
+  `cargo fetch` cannot run on `Cargo.toml` and `Cargo.lock` alone. The registry cache
+  volume is what keeps a source edit from downloading the crates again.
+
   | Step           | Does                                                                                    |
   | -------------- | --------------------------------------------------------------------------------------- |
   | `base`         | Wolfi base, build packages, rustup with `stable`, the unit's env                        |
-  | `deps`         | manifests, toolchain file; `rustup toolchain install`; `cargo fetch --locked`           |
-  | `test`         | the sources; `cargo test --locked`                                                      |
+  | `deps`         | the package's sources; `rustup toolchain install`; `cargo fetch --locked`               |
+  | `test`         | `cargo test --locked`                                                                   |
   | `build`        | `cargo build --release --locked --bin <bin>`                                            |
   | `build-runner` | bare base, runner packages, unit env, `target/release/<bin>` in `BinDir`, assets, start |
 
