@@ -416,20 +416,21 @@ repository has no commit yet, such as right after `git init`.
   `Cargo.toml`.
 
   **rustup and Rust come from upstream, never the distro.** `StepBase` installs rustup
-  with its own installer (`sh.rustup.rs`, `--default-toolchain none -y`) at its default
-  homes, then installs the toolchain rustup's override rules select for the package: the
-  `rust-toolchain.toml` (or legacy `rust-toolchain`) file, else `stable`. Platform names no
-  Rust version. The registry cache under Cargo's home mounts a persistent volume,
-  `platform-cargo-cache`; `target/` stays in the build's own layers, so the compiled
-  binary is a file the runner can copy.
+  with its own installer (`sh.rustup.rs`, `-y --no-modify-path --profile minimal
+  --default-toolchain stable`) at its default homes. The `deps` step then runs
+  `rustup toolchain install` with no toolchain named, which installs or updates the active
+  one: the package's `rust-toolchain.toml` (or legacy `rust-toolchain`) when it has one,
+  else `stable`. Platform names no Rust version. The registry cache under Cargo's home
+  mounts a persistent volume, `platform-cargo-cache`; `target/` stays in the build's own
+  layers, so the compiled binary is a file the runner can copy.
 
-  | Step           | Does                                                                                |
-  | -------------- | ----------------------------------------------------------------------------------- |
-  | `base`         | Wolfi base, build packages, rustup, the selected toolchain, the unit's env          |
-  | `deps`         | copies `Cargo.toml`, `Cargo.lock`, the toolchain file; `cargo fetch --locked`       |
-  | `test`         | the sources; `cargo test --locked`                                                  |
-  | `build`        | `cargo build --release --locked --bin <bin>`, the binary copied to `BinDir/<bin>`   |
-  | `build-runner` | bare base, runner packages, the unit's env, the binary, assets, the start command   |
+  | Step           | Does                                                                                    |
+  | -------------- | --------------------------------------------------------------------------------------- |
+  | `base`         | Wolfi base, build packages, rustup with `stable`, the unit's env                        |
+  | `deps`         | manifests, toolchain file; `rustup toolchain install`; `cargo fetch --locked`           |
+  | `test`         | the sources; `cargo test --locked`                                                      |
+  | `build`        | `cargo build --release --locked --bin <bin>`                                            |
+  | `build-runner` | bare base, runner packages, unit env, `target/release/<bin>` in `BinDir`, assets, start |
 
   **The binary is the module's name unless `cmd` names another**, as in `go/basic`:
   `<bin>` is `cmd`, else the module's `[modules]` name, and CMD is that binary then `args`,
