@@ -10,13 +10,6 @@ sits at the `interpret`/`strategies` stages of the pipeline. The
 mechanism and `scaffolding/` orchestration behind `cmd/init_cmd.go` — read
 [architecture.md](architecture.md) first.
 
-## Intended catalog changes pending implementation
-
-**`uv/basic` is intended, pending implementation**: the Python framework for projects
-managed by uv, specified in the stack note "uv" below. It is discovered on `uv.lock`,
-checked after `pnpm/basic` and before `Dockerfile`, with layout `basic` and family
-`interpreted`.
-
 ## Step timeouts belong to the framework
 
 A module's `timeout` is the budget of each of its steps. A module that sets none gets its
@@ -150,7 +143,8 @@ Implemented order and detection rules:
 | 4 | `CargoBasic`  | `cargo/basic`    | `basic`     | `native`      | `Cargo.toml`                                 |
 | 5 | `PNPMStatic`  | `pnpm/static`    | `basic`     | `static`      | `astro.config.mjs`                           |
 | 6 | `PNPMBasic`   | `pnpm/basic`     | `basic`     | `interpreted` | `pnpm-lock.yaml`                             |
-| 7 | `Dockerfile`  | `dockerfile`     | `basic`     | `custom`      | `Dockerfile`                                 |
+| 7 | `UVBasic`     | `uv/basic`       | `basic`     | `interpreted` | `uv.lock`                                    |
+| 8 | `Dockerfile`  | `dockerfile`     | `basic`     | `custom`      | `Dockerfile`                                 |
 
 **There is no Node workspace framework.** `pnpm/workspace` was removed: the Node ecosystem
 has no shared way to declare a workspace or to ship one member of it, and pnpm reads its
@@ -178,6 +172,8 @@ Why the order holds:
 - **Static before basic** (5 before 6) — an Astro project carries `pnpm-lock.yaml` too;
   the `astro.config.mjs` signal is the more specific one and must be checked first, else
   every Astro repo detects as `pnpm/basic`.
+- **uv among the broadest** (7) — every uv project carries `uv.lock`; a repo that also
+  carries a pnpm lockfile builds as pnpm, which is checked first.
 - **Dockerfile last** — the escape hatch. It bypasses the Wolfi base and package
   conventions and emits a runtime warning; every language-specific framework is preferred,
   so it only wins when nothing else matched.
@@ -532,7 +528,7 @@ repository has no commit yet, such as right after `git init`.
   `--dangerously-allow-all-builds`, which would diverge from what the developer gets
   locally. The basic and static frameworks select the manifests by include-filtering the
   host directory, so an absent `pnpm-workspace.yaml` is simply not copied.
-- **uv** (`uv/basic`, pending implementation) — a Python project managed by uv, named by
+- **uv** (`uv/basic`) — a Python project managed by uv, named by
   its `uv.lock`.
 
   **uv and Python come from Astral, never the distro.** `StepBase` installs uv with
