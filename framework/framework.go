@@ -137,6 +137,7 @@ var (
 
 		// single-project markers
 		GoBasic{},    // go.mod
+		CargoBasic{}, // Cargo.toml
 		PNPMStatic{}, // astro.config.mjs
 
 		// broadest — present in every project of their kind

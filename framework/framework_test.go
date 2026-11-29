@@ -21,6 +21,7 @@ func TestDiscover_uniformDispatch(t *testing.T) {
 		{"infra-basic", "platform/infra"},
 		{"gobasic", "go/basic"},
 		{"gowork", "go/workspace"},
+		{"cargobasic", "cargo/basic"},
 		{"pnpmbasic", "pnpm/basic"},
 		{"pnpmstatic", "pnpm/static"},
 		{"dockerfile", "dockerfile"},

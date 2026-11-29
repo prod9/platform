@@ -145,14 +145,18 @@ func buildDir(unit *BuildUnit, bundlerDefault string) string {
 // then the operator's CommandArgs or the framework's fallback. Nothing here is pnpm's — the
 // static runner's argv[0] is Caddy — so the name says run, not pnpm.
 func runArgs(unit *BuildUnit, defaultCmd string, fallback ...string) []string {
-	cmd := strings.TrimSpace(unit.CommandName)
-	if cmd == "" {
-		cmd = defaultCmd
-	}
-
-	args := []string{cmd}
+	args := []string{commandName(unit, defaultCmd)}
 	if len(unit.CommandArgs) > 0 {
 		return append(args, unit.CommandArgs...)
 	}
 	return append(args, fallback...)
+}
+
+// commandName is the module's cmd, else the framework's default. cargo/basic also builds
+// the binary it names (docs/spec/frameworks.md, stack note "Cargo").
+func commandName(unit *BuildUnit, defaultCmd string) string {
+	if cmd := strings.TrimSpace(unit.CommandName); cmd != "" {
+		return cmd
+	}
+	return defaultCmd
 }

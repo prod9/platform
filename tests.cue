@@ -18,6 +18,7 @@ let testbeds = [...{name: string, dir: string}] &
 [
 	{name: "Go Basic", dir: "gobasic"},
 	{name: "Go Workspace", dir: "gowork"},
+	{name: "Cargo Basic", dir: "cargobasic"},
 	{name: "PNPM Basic", dir: "pnpmbasic"},
 	{name: "PNPM Static", dir: "pnpmstatic"},
 	{name: "Dockerfile", dir: "dockerfile"},
